@@ -1,0 +1,168 @@
+# Keeps Formula/lightning.rb at the latest release of Lightning-AI/sdk.
+#
+# Each release of Lightning-AI/sdk attaches a lightning.rb that dist generated
+# for it. This workflow checks the latest release every hour, and when its
+# formula differs from ours, checks it against the release's checksums,
+# installs it on macOS and Linux, and commits it. The sdk repository needs no
+# token for this repository: the tap pulls, reading the public release.
+#
+# releases/latest is never a pre-release, so release candidates don't reach
+# `brew install`. A latest release without a lightning.rb (the releases before
+# the CLI) is skipped.
+
+name: Update formula
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: update-formula
+  cancel-in-progress: false
+
+env:
+  SDK_REPOSITORY: Lightning-AI/sdk
+
+jobs:
+  check:
+    name: Check the latest release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      update: ${{ steps.check.outputs.update }}
+      tag: ${{ steps.check.outputs.tag }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Compare the latest release's formula with ours
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          release="$(gh api "repos/${SDK_REPOSITORY}/releases/latest")"
+          tag="$(jq -r .tag_name <<<"$release")"
+          if ! jq -e '[.assets[].name] | index("lightning.rb")' <<<"$release" >/dev/null; then
+            echo "::notice::The latest release, ${tag}, has no lightning.rb."
+            echo "update=false" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          mkdir new
+          gh release download "$tag" --repo "$SDK_REPOSITORY" --dir new \
+            --pattern lightning.rb --pattern sha256.sum
+          if cmp -s new/lightning.rb Formula/lightning.rb; then
+            echo "Formula/lightning.rb is already ${tag}'s."
+            echo "update=false" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # The formula must be this release's: its version is the tag's, and
+          # every url it downloads is one of the release's assets with the
+          # checksum the release lists for it.
+          version="${tag#v}"
+          grep -qxF "  version \"${version}\"" new/lightning.rb ||
+            { echo "::error::lightning.rb isn't version ${version}."; exit 1; }
+          prefix="https://github.com/${SDK_REPOSITORY}/releases/download/${tag}/"
+          pairs="$(awk '
+            /^ *url "/    { u = $0; sub(/^ *url "/, "", u); sub(/".*/, "", u) }
+            /^ *sha256 "/ { s = $0; sub(/^ *sha256 "/, "", s); sub(/".*/, "", s); print u, s }
+          ' new/lightning.rb)"
+          [[ "$(wc -l <<<"$pairs")" -ge 4 ]] ||
+            { echo "::error::lightning.rb lists fewer than 4 downloads."; exit 1; }
+          while read -r url sha; do
+            [[ "$url" == "$prefix"* ]] ||
+              { echo "::error::${url} isn't an asset of ${tag}."; exit 1; }
+            grep -qxF "${sha} *${url#"$prefix"}" new/sha256.sum ||
+              { echo "::error::${url}'s sha256 isn't the one ${tag} lists."; exit 1; }
+          done <<<"$pairs"
+
+          {
+            echo "update=true"
+            echo "tag=${tag}"
+            echo "version=${version}"
+          } >>"$GITHUB_OUTPUT"
+
+      - if: steps.check.outputs.update == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: formula
+          path: new/lightning.rb
+          if-no-files-found: error
+
+  test:
+    name: Install on ${{ matrix.os }}
+    needs: check
+    if: needs.check.outputs.update == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        os: [macos-15, ubuntu-24.04]
+    steps:
+      # Checks this repository out as the lightning-ai/tap tap, linked to the
+      # workspace. It empties the workspace first, so it comes before anything
+      # else is put there. The token reads this repository while it's private.
+      - uses: Homebrew/actions/setup-homebrew@8f7ee6bcc045d8ec1a9177445a0ace186f166508 # main
+        with:
+          core: false
+          cask: false
+          token: ${{ github.token }}
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: formula
+          path: Formula
+
+      - name: Style, audit and install
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew style lightning-ai/tap
+          brew audit --formula lightning-ai/tap/lightning
+          brew install --formula lightning-ai/tap/lightning
+          lightning --version | tee version.txt
+          grep -qF "$VERSION" version.txt ||
+            { echo "::error::lightning --version doesn't report ${VERSION}."; exit 1; }
+
+  publish:
+    name: Commit the formula
+    needs: [check, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: formula
+          path: Formula
+
+      - name: Commit and push
+        env:
+          TAG: ${{ needs.check.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/lightning.rb
+          git commit -m "lightning ${TAG#v}" \
+            -m "From https://github.com/${SDK_REPOSITORY}/releases/tag/${TAG}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
