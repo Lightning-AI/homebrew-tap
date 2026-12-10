@@ -126,14 +126,15 @@ jobs:
           name: formula
           path: Formula
 
-      - name: Style, audit and install
+      # No brew style or audit: they hold a formula to homebrew-core's rules,
+      # which the one dist generates doesn't follow (no test block, an
+      # unfrozen constant, its hash layout), and a tap doesn't need them.
+      - name: Install
         env:
           VERSION: ${{ needs.check.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
-          brew style lightning-ai/tap
-          brew audit --formula lightning-ai/tap/lightning
           brew install --formula lightning-ai/tap/lightning
           lightning --version | tee version.txt
           grep -qF "$VERSION" version.txt ||
