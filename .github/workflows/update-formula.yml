@@ -2,9 +2,10 @@
 #
 # Each release of Lightning-AI/sdk attaches a lightning.rb that dist generated
 # for it. This workflow checks the latest release every hour, and when its
-# formula differs from ours, checks it against the release's checksums,
-# installs it on macOS and Linux, and commits it. The sdk repository needs no
-# token for this repository: the tap pulls, reading the public release.
+# formula differs from ours, checks it against the release's checksums, adds
+# a test block (dist's template has none), installs and tests it on macOS and
+# Linux, and commits it. The sdk repository needs no token for this
+# repository: the tap pulls, reading the public release.
 #
 # releases/latest is never a pre-release, so release candidates don't reach
 # `brew install`. A latest release without a lightning.rb (the releases before
@@ -60,7 +61,20 @@ jobs:
           mkdir new
           gh release download "$tag" --repo "$SDK_REPOSITORY" --dir new \
             --pattern lightning.rb --pattern sha256.sum
-          if cmp -s new/lightning.rb Formula/lightning.rb; then
+
+          # Ours is the release's with a test block before its closing end.
+          [[ "$(tail -n 1 new/lightning.rb)" == "end" ]] ||
+            { echo "::error::lightning.rb doesn't end with the class's end."; exit 1; }
+          {
+            sed '$d' new/lightning.rb
+            printf '%s\n' \
+              '' \
+              '  test do' \
+              '    assert_match version.to_s, shell_output("#{bin}/lightning --version")' \
+              '  end' \
+              'end'
+          } >new/tap.rb
+          if cmp -s new/tap.rb Formula/lightning.rb; then
             echo "Formula/lightning.rb is already ${tag}'s."
             echo "update=false" >>"$GITHUB_OUTPUT"
             exit 0
@@ -96,7 +110,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: formula
-          path: new/lightning.rb
+          path: new/tap.rb
           if-no-files-found: error
 
   test:
@@ -127,18 +141,15 @@ jobs:
           path: Formula
 
       # No brew style or audit: they hold a formula to homebrew-core's rules,
-      # which the one dist generates doesn't follow (no test block, an
-      # unfrozen constant, its hash layout), and a tap doesn't need them.
-      - name: Install
-        env:
-          VERSION: ${{ needs.check.outputs.version }}
+      # which the one dist generates doesn't follow (an unfrozen constant, its
+      # hash layout, its description), and a tap doesn't need them.
+      - name: Install and test
         shell: bash
         run: |
           set -euo pipefail
+          mv Formula/tap.rb Formula/lightning.rb
           brew install --formula lightning-ai/tap/lightning
-          lightning --version | tee version.txt
-          grep -qF "$VERSION" version.txt ||
-            { echo "::error::lightning --version doesn't report ${VERSION}."; exit 1; }
+          brew test lightning-ai/tap/lightning
 
   publish:
     name: Commit the formula
@@ -161,6 +172,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mv Formula/tap.rb Formula/lightning.rb
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Formula/lightning.rb
