@@ -1,25 +1,25 @@
 class Lightning < Formula
   desc "The Lightning AI command line interface."
   homepage "https://lightning.ai"
-  version "2026.12.8-rc.5"
+  version "2026.12.10"
   if OS.mac?
     if Hardware::CPU.arm?
-      url "https://github.com/Lightning-AI/sdk/releases/download/v2026.12.8-rc.5/lightning-cli-aarch64-apple-darwin.tar.xz"
-      sha256 "6f1eafb73cbc107539840fd1c59def839b15d2917e8047d3c12b8d710f38b81d"
+      url "https://github.com/Lightning-AI/sdk/releases/download/v2026.12.10/lightning-cli-aarch64-apple-darwin.tar.xz"
+      sha256 "f2eafce415316bdbeaa674a2307e9dedb10504aa6e37a31ff2cfb8e8269b61b5"
     end
     if Hardware::CPU.intel?
-      url "https://github.com/Lightning-AI/sdk/releases/download/v2026.12.8-rc.5/lightning-cli-x86_64-apple-darwin.tar.xz"
-      sha256 "0d4fdc6d0853ce74c14505d3882b88d09ee6a95cb007dca164ce57df647e52bb"
+      url "https://github.com/Lightning-AI/sdk/releases/download/v2026.12.10/lightning-cli-x86_64-apple-darwin.tar.xz"
+      sha256 "dc3be67e7b78412af6bb5dcf5bfd0eb05bde928f8e88d00aa938ce9aa8642248"
     end
   end
   if OS.linux?
     if Hardware::CPU.arm?
-      url "https://github.com/Lightning-AI/sdk/releases/download/v2026.12.8-rc.5/lightning-cli-aarch64-unknown-linux-musl.tar.xz"
-      sha256 "6f8449c69e4e731012d87665ed61a5b6847bf4233ff7aac35cadf13698740b0f"
+      url "https://github.com/Lightning-AI/sdk/releases/download/v2026.12.10/lightning-cli-aarch64-unknown-linux-musl.tar.xz"
+      sha256 "197ea00f78c5dcbb80af60afc3f6ecf6cba9adbcdb35bdd01d82a64fecaa2020"
     end
     if Hardware::CPU.intel?
-      url "https://github.com/Lightning-AI/sdk/releases/download/v2026.12.8-rc.5/lightning-cli-x86_64-unknown-linux-musl.tar.xz"
-      sha256 "cd69a9ea4e2449601073aa8276a33cc65c4c2b4471946e77583642cc7fdc7dbb"
+      url "https://github.com/Lightning-AI/sdk/releases/download/v2026.12.10/lightning-cli-x86_64-unknown-linux-musl.tar.xz"
+      sha256 "e0e5419d195c5d2e9ca66fd1e1754a90e875673583ffaa1d309756b6e483b8e6"
     end
   end
   license "Apache-2.0"
