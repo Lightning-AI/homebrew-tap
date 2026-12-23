@@ -1,25 +1,25 @@
 class Lightning < Formula
   desc "The Lightning AI command line interface."
   homepage "https://lightning.ai"
-  version "2026.12.16"
+  version "2026.12.23"
   if OS.mac?
     if Hardware::CPU.arm?
-      url "https://github.com/Lightning-AI/sdk/releases/download/v2026.12.16/lightning-cli-aarch64-apple-darwin.tar.xz"
-      sha256 "8dc8bf0e049d5e83e3a2db6dd01f7fb27e8513872df07cd89dd2d3dfd45bc49e"
+      url "https://github.com/Lightning-AI/sdk/releases/download/v2026.12.23/lightning-cli-aarch64-apple-darwin.tar.xz"
+      sha256 "95d74632ad346add0f5c470d3508e246ac9c0d4aa2e2c7606f2a1a9b60e3fb09"
     end
     if Hardware::CPU.intel?
-      url "https://github.com/Lightning-AI/sdk/releases/download/v2026.12.16/lightning-cli-x86_64-apple-darwin.tar.xz"
-      sha256 "79d47cad491f8a00049c24445f94589ab3c377731a28b85a230b35bc8a4fb02e"
+      url "https://github.com/Lightning-AI/sdk/releases/download/v2026.12.23/lightning-cli-x86_64-apple-darwin.tar.xz"
+      sha256 "ee50cf66c784b078af1d282fcab3b2910a864ae6472f35785ad2d32b3a44293b"
     end
   end
   if OS.linux?
     if Hardware::CPU.arm?
-      url "https://github.com/Lightning-AI/sdk/releases/download/v2026.12.16/lightning-cli-aarch64-unknown-linux-musl.tar.xz"
-      sha256 "f147369b95fae3653d37c0c419aaa51a91d53f31e1ef0e4df399f3119e474089"
+      url "https://github.com/Lightning-AI/sdk/releases/download/v2026.12.23/lightning-cli-aarch64-unknown-linux-musl.tar.xz"
+      sha256 "77dce6707c5fbd4ca870f7bd3b9c5d7f84cc9d7ffdc484feac98fef6cb1cffe8"
     end
     if Hardware::CPU.intel?
-      url "https://github.com/Lightning-AI/sdk/releases/download/v2026.12.16/lightning-cli-x86_64-unknown-linux-musl.tar.xz"
-      sha256 "4d0cb1f06d58831355f8805dcbcd3f4ec03c047992b1b04ef2df2f59be293cb6"
+      url "https://github.com/Lightning-AI/sdk/releases/download/v2026.12.23/lightning-cli-x86_64-unknown-linux-musl.tar.xz"
+      sha256 "850db67879b51ad7ed262ea147e45c5fb0f4731492829726aca3f756acf80d52"
     end
   end
   license "Apache-2.0"
